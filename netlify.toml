@@ -1,0 +1,9 @@
+# Netlify এই ফাইল পড়ে নিজে নিজে বুঝে নেয় কীভাবে সাইট বানাতে হবে।
+# সাধারণত এখানে কিছু বদলানোর দরকার নেই।
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

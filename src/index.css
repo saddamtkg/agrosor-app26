@@ -1,0 +1,13 @@
+/* এই ফাইলে অ্যাপের সাধারণ রঙ ও ফন্ট। বাকি সাজসজ্জা প্রতিটি কম্পোনেন্টের ভেতরে Tailwind ক্লাসে আছে। */
+@import "tailwindcss";
+
+body {
+  font-family: "Noto Sans Bengali", "Kalpurush", "Siyam Rupali", system-ui, sans-serif;
+  background: #f3f4f6;
+  color: #111827;
+}
+
+/* প্রিন্টে মেনু ও বাটন লুকাবে */
+@media print {
+  body { background: white; }
+}
