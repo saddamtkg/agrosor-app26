@@ -1,13 +1,24 @@
-import { useState } from 'react'
-import { parseNumber, showAmount } from '../logic/format.js'
+// ==========================================================================
+// ছকের অঙ্ক (ও (vi)-এর বিবরণ) ট্যাপ করে বদলানোর ঘর।
+// - অঙ্কে ট্যাপ করলে লেখার ঘর খোলে। নতুন সংখ্যা লিখে Enter চাপো (Esc চাপলে বাতিল)।
+// - বাংলা/ইংরেজি অঙ্ক ও কমা সব চলে। 0 লিখলে ফর্মে ড্যাশ ( - ) আসে।
+// - হাতে বদলানো ঘর হলুদ হয়, পাশের ↺ চাপলে অটো মানে ফেরে।
+// - EditableLabel: বিবরণের পাশের ✎ চেপে খাতের নাম নিজে লেখা যায়।
+// ==========================================================================
 
-function RevertButton({ label, onClick }) {
+import { useState } from 'react'
+import { indian, parseNumber, showAmount } from '../logic/format.js'
+
+const YELLOW = 'bg-yellow-100 ring-1 ring-yellow-400'
+
+function RevertButton({ name, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="ml-1 text-gray-500 print:hidden"
-      aria-label={`${label} অটোয় ফেরাও`}
+      aria-label={`${name} অটোয় ফেরাও`}
+      title="অটো মানে ফেরাও"
+      className="text-blue-700 px-1 rounded hover:bg-blue-50"
     >
       ↺
     </button>
@@ -16,112 +27,129 @@ function RevertButton({ label, onClick }) {
 
 export function EditableAmount({ row, overridden, onSet, onRevert }) {
   const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState(String(row.amount))
+  const [text, setText] = useState('')
+  const [error, setError] = useState(false)
 
-  function commit() {
-    const amount = parseNumber(value)
-    if (amount === null) {
-      window.alert('সঠিক সংখ্যা লিখুন')
-      return
-    }
-    onSet(row.key, amount)
-    setEditing(false)
+  const shown = row.text ?? (row.amount === 0 && row.zeroText ? row.zeroText : showAmount(row.amount))
+
+  function open() {
+    setText(row.amount ? indian(row.amount) : '0')
+    setError(false)
+    setEditing(true)
   }
 
-  function handleKeyDown(event) {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      commit()
-    } else if (event.key === 'Escape') {
-      setEditing(false)
+  function save() {
+    const n = parseNumber(text)
+    if (n === null || n < 0) {
+      setError(true)
+      return
     }
+    onSet(row.key, Math.round(n))
+    setEditing(false)
   }
 
   if (editing) {
     return (
-      <input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={handleKeyDown}
-        onBlur={commit}
-        aria-label={`${row.label} নতুন অঙ্ক`}
-        className="w-24 border border-blue-400 rounded px-1 text-right"
-        autoFocus
-      />
+      <span className="flex items-center gap-1">
+        <input
+          autoFocus
+          inputMode="numeric"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+            setError(false)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              save()
+            } else if (e.key === 'Escape') {
+              setEditing(false)
+            }
+          }}
+          onBlur={() => setEditing(false)}
+          aria-label={`${row.label} নতুন অঙ্ক`}
+          aria-invalid={error}
+          className={
+            'w-28 text-right border rounded px-1 py-0.5 ' + (error ? 'border-red-500' : 'border-blue-400')
+          }
+        />
+      </span>
     )
   }
 
   return (
-    <span className="whitespace-nowrap">
+    <span className="flex items-center gap-1 whitespace-nowrap">
       <button
         type="button"
-        onClick={() => {
-          setValue(String(row.amount))
-          setEditing(true)
-        }}
-        className={overridden ? 'bg-yellow-100 text-yellow-900' : ''}
+        onClick={open}
         aria-label={`${row.label} বদলাও`}
+        className={
+          'rounded px-1 underline decoration-dotted decoration-gray-400 underline-offset-2 ' +
+          (overridden ? YELLOW : 'hover:bg-blue-50')
+        }
       >
-        {showAmount(row.amount)}
+        {shown}
       </button>
-      {overridden && <RevertButton label={row.label} onClick={() => onRevert(row.key)} />}
+      {overridden && <RevertButton name={row.label} onClick={() => onRevert(row.key)} />}
     </span>
   )
 }
 
 export function EditableLabel({ row, overridden, onSetLabel, onRevert }) {
   const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState(row.labelText)
+  const [text, setText] = useState('')
 
-  function commit() {
-    const label = value.trim()
-    if (!label) {
-      window.alert('নাম খালি রাখা যাবে না')
-      return
-    }
-    onSetLabel(row.labelKey, label)
+  const prefix = row.labelPrefix ?? ''
+  const name = `${prefix.trim()} বিবরণ`.trim()
+
+  function save() {
+    const value = text.trim()
+    if (value) onSetLabel(row.labelKey, value)
+    else onRevert(row.labelKey)
     setEditing(false)
-  }
-
-  function handleKeyDown(event) {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      commit()
-    } else if (event.key === 'Escape') {
-      setEditing(false)
-    }
   }
 
   if (editing) {
     return (
-      <input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={handleKeyDown}
-        onBlur={commit}
-        aria-label={`${row.labelPrefix}বিবরণ লেখো`}
-        className="w-full border border-blue-400 rounded px-1"
-        autoFocus
-      />
+      <span className="flex items-center gap-1 flex-1">
+        {prefix && <span>{prefix.trim()}</span>}
+        <input
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              save()
+            } else if (e.key === 'Escape') {
+              setEditing(false)
+            }
+          }}
+          onBlur={() => setEditing(false)}
+          aria-label={`${name} লেখো`}
+          className="flex-1 min-w-0 border border-blue-400 rounded px-1 py-0.5"
+        />
+      </span>
     )
   }
 
   return (
-    <span>
+    <span className="flex items-center gap-1">
+      <span className={overridden ? 'rounded px-1 ' + YELLOW : ''}>{row.label}</span>
       <button
         type="button"
         onClick={() => {
-          setValue(row.labelText)
+          setText(row.labelText ?? '')
           setEditing(true)
         }}
-        className={overridden ? 'bg-yellow-100 text-yellow-900' : ''}
-        aria-label={`${row.labelPrefix}বিবরণ বদলাও`}
+        aria-label={`${name} বদলাও`}
+        title="বিবরণ বদলাও"
+        className="text-blue-700 px-1 rounded hover:bg-blue-50"
       >
-        {row.labelPrefix}{row.labelText}
+        ✎
       </button>
-      {overridden && (
-        <RevertButton label={`${row.labelPrefix}বিবরণ`} onClick={() => onRevert(row.labelKey)} />
-      )}
+      {overridden && <RevertButton name={name} onClick={() => onRevert(row.labelKey)} />}
     </span>
   )
 }
